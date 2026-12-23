@@ -1,6 +1,12 @@
 x-common-env: &service_env
   PRIVATE_KEY: ${PRIVATE_KEY}
   NETWORK_CHAINS: ${NETWORK_CHAINS}
+  REDIS_USERNAME: "${REDIS_USERNAME:?REDIS_USERNAME is required}"
+  REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+  ATTESTOR_SERVICE_TOKEN: "${ATTESTOR_SERVICE_TOKEN:?ATTESTOR_SERVICE_TOKEN is required}"
+
+x-dstack-env: &dstack_env
+  DSTACK_PROVIDER_TOKEN: "${DSTACK_PROVIDER_TOKEN:?DSTACK_PROVIDER_TOKEN is required}"
 
 # Do not modify the following parameters unless you need to specify the port
 x-service-base: &service_base
@@ -13,23 +19,37 @@ services:
     <<: *service_base
     image: redis:latest
     container_name: redis
-    restart: always
-    ports:
-      - "6379"
+    environment:
+      REDIS_USERNAME: "${REDIS_USERNAME:?REDIS_USERNAME is required}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+    command:
+      - sh
+      - -ec
+      - |
+        password_hash=$$(printf '%s' "$$REDIS_PASSWORD" | sha256sum | cut -d ' ' -f1)
+        set -- redis-server
+        if [ "$$REDIS_USERNAME" != default ]; then
+          set -- "$$@" --user default reset
+        fi
+        exec docker-entrypoint.sh "$$@" --user "$$REDIS_USERNAME" reset on "#$$password_hash" '~*' '&*' '+@all' '-acl' '-config' '-module' '-debug'
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user "$$REDIS_USERNAME" PING | grep -qx PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
 
   attestor-node:
     <<: *service_base
     image: primuslabs/attestor-node:${IMAGE_TAG}
     container_name: attestor-node
     depends_on:
-      - redis
-    ports:
-      - "8080"
-      - "8081"
-      - "8082"
-      - "8083"
+      redis:
+        condition: service_healthy
+      dstack-provider:
+        condition: service_started
     environment:
-      <<: *service_env
+      <<: [*service_env, *dstack_env]
       APP_NAME: attestor-node
       ATTESTOR_ONCHAIN_TOOLKIT_URL: http://attestor-service:8084
       DSTACK_PROVIDER_URL: http://dstack-provider:8085
@@ -45,9 +65,8 @@ services:
     image: primuslabs/attestor-service:${IMAGE_TAG}
     container_name: attestor-service
     depends_on:
-      - redis
-    ports:
-      - "8084"
+      redis:
+        condition: service_healthy
     environment:
       <<: *service_env
       APP_NAME: attestor-service
@@ -57,8 +76,8 @@ services:
     <<: *service_base
     image: primuslabs/dstack-provider:${IMAGE_TAG}
     container_name: dstack-provider
-    ports:
-      - "8085"
+    environment:
+      <<: *dstack_env
     volumes:
       - /var/run/dstack.sock:/var/run/dstack.sock
 

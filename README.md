@@ -29,7 +29,7 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
 ##### 2. Please fill in the required fields:
 
 - **Name**: This node's name.
-- **docker-compose.yml**: You can find the `docker-compose.yml` file [here](./script/docker-compose.yaml). Please paste it into the `docker-compose.yml` field.
+- **docker-compose.yml**: You can find the `docker-compose.yml` file [here](./docker-compose.yaml). Please paste it into the `docker-compose.yml` field.
 - **KMS Provider**: Only supports `Base`
 - **Node**: `prod9`
 - **Instance Type**: Use `Large TDX Instance(4 vCPU, 8 GB)`
@@ -48,7 +48,13 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
       ```
 
       If you edit in expanded form, use this [tool](https://it-tools.tech/json-minify) to minify before pasting.
-    - `IMAGE_TAG`: Please use the tag: `0.1.1-alpha.5`.
+    - `IMAGE_TAG`: Use a published image tag that includes Bearer token authentication in `attestor-node`, `attestor-service`, and `dstack-provider`. The same tag is used for all Primus images.
+    - `REDIS_USERNAME`: Redis ACL username, for example `attestor`.
+    - `REDIS_PASSWORD`: Redis ACL password. Generate a unique password with `openssl rand -hex 32` and use the same credentials for Redis and both attestor services.
+    - `ATTESTOR_SERVICE_TOKEN`: Generate a separate token with `openssl rand -hex 32`. It is shared by `attestor-node` and `attestor-service`.
+    - `DSTACK_PROVIDER_TOKEN`: Generate another token with `openssl rand -hex 32`. It is shared by `attestor-node` and `dstack-provider`.
+
+  Redis requires the configured ACL username and password. The default user is disabled when using a non-default username. Only the proxy publishes port `18080`. Redis and the internal services communicate over the Docker network. The `attestor-service` health check at `/` remains accessible through the proxy.
 
 ![](./images/deploy-parameters.png)
 
@@ -74,6 +80,35 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
 ![](./images/endpoint-success.png)
 If you see `Hi, PRIMUS NETWORK!`, it means you have successfully deployed the node.
 
+#### 2.3 Deploy using local Docker Compose (optional)
+
+For a local deployment with the DStack Socket available at `/var/run/dstack.sock`, set `PRIVATE_KEY`, `NETWORK_CHAINS`, `IMAGE_TAG`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `ATTESTOR_SERVICE_TOKEN`, and `DSTACK_PROVIDER_TOKEN` in the deployment environment or a private `.env` file. For a new deployment, generate separate random credentials and keep them for subsequent upgrades.
+
+```bash
+export REDIS_USERNAME=attestor
+export REDIS_PASSWORD="$(openssl rand -hex 32)"
+export ATTESTOR_SERVICE_TOKEN="$(openssl rand -hex 32)"
+export DSTACK_PROVIDER_TOKEN="$(openssl rand -hex 32)"
+```
+
+After configuring the remaining deployment variables, start or update the same deployment with:
+
+```bash
+./run.sh start
+./run.sh update
+```
+
+The scripts validate the Compose configuration before starting or pulling images. On an existing deployment, configure the four required authentication variables and update to compatible images together. Do not regenerate the tokens or Redis password on every restart.
+
+Check Redis authentication within the deployment:
+
+```bash
+docker compose exec redis redis-cli PING
+# Expected: NOAUTH Authentication required.
+docker compose exec redis redis-cli --user "$REDIS_USERNAME" --askpass PING
+# Expected after entering the Redis password: PONG
+```
+
 ### 3. Register the Node
 
 > ***NOTE: Before managing a node, you must first contact the [primuslabs team](https://discord.gg/YxJftNRxhh) to have the
@@ -96,7 +131,9 @@ chmod +x ./run.sh
 Based on the chain where your node is located, run the following command:
 
 ```bash
+umask 077
 cp env_files/.env.base-mainnet .env
+chmod 600 .env
 ```
 
 Then set your private key, RPC URL, and other parameters:

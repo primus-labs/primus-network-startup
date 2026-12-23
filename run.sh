@@ -73,12 +73,14 @@ clean(){
 
 start(){
   echo "Starting attestor node..."
+  $DOCKER_COMPOSE config --quiet
   $DOCKER_COMPOSE up -d
   echo "Done."
 }
 
 update(){
   echo "Updating attestor node..."
+  $DOCKER_COMPOSE config --quiet
   $DOCKER_COMPOSE pull
   $DOCKER_COMPOSE up -d
   echo "Done."
