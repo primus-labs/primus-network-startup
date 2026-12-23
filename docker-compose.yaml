@@ -1,3 +1,9 @@
+# Only enforce these inputs during run.sh start/update, so operators can still stop services or read logs.
+x-startup-check:
+  private-key: "${PRIMUS_PREFLIGHT:+${PRIVATE_KEY:?PRIVATE_KEY is required}}"
+  chains: "${PRIMUS_PREFLIGHT:+${NETWORK_CHAINS:?NETWORK_CHAINS is required}}"
+  image-tag: "${PRIMUS_PREFLIGHT:+${IMAGE_TAG:?IMAGE_TAG is required}}"
+
 x-common-env: &service_env
   PRIVATE_KEY: ${PRIVATE_KEY}
   NETWORK_CHAINS: ${NETWORK_CHAINS}
