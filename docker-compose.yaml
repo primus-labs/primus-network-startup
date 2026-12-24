@@ -1,18 +1,13 @@
-# Only enforce these inputs during run.sh start/update, so operators can still stop services or read logs.
+# Only enforce these settings during start/update; maintenance commands remain available.
 x-startup-check:
-  private-key: "${PRIMUS_PREFLIGHT:+${PRIVATE_KEY:?PRIVATE_KEY is required}}"
   chains: "${PRIMUS_PREFLIGHT:+${NETWORK_CHAINS:?NETWORK_CHAINS is required}}"
   image-tag: "${PRIMUS_PREFLIGHT:+${IMAGE_TAG:?IMAGE_TAG is required}}"
 
 x-common-env: &service_env
-  PRIVATE_KEY: ${PRIVATE_KEY}
   NETWORK_CHAINS: ${NETWORK_CHAINS}
   REDIS_USERNAME: "${REDIS_USERNAME:?REDIS_USERNAME is required}"
   REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
   ATTESTOR_SERVICE_TOKEN: "${ATTESTOR_SERVICE_TOKEN:?ATTESTOR_SERVICE_TOKEN is required}"
-
-x-dstack-env: &dstack_env
-  DSTACK_PROVIDER_TOKEN: "${DSTACK_PROVIDER_TOKEN:?DSTACK_PROVIDER_TOKEN is required}"
 
 # Do not modify the following parameters unless you need to specify the port
 x-service-base: &service_base
@@ -37,7 +32,7 @@ services:
         if [ "$$REDIS_USERNAME" != default ]; then
           set -- "$$@" --user default reset
         fi
-        exec docker-entrypoint.sh "$$@" --user "$$REDIS_USERNAME" reset on "#$$password_hash" '~*' '&*' '+@all' '-acl' '-config' '-module' '-debug'
+        exec docker-entrypoint.sh "$$@" --user "$$REDIS_USERNAME" reset on "#$$password_hash" '~*' '&*' '+@all' '-@admin' '-@dangerous' '-acl' '-config' '-module' '-debug'
     healthcheck:
       test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user "$$REDIS_USERNAME" PING | grep -qx PONG']
       interval: 10s
@@ -52,13 +47,12 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      dstack-provider:
-        condition: service_started
     environment:
-      <<: [*service_env, *dstack_env]
+      <<: *service_env
       APP_NAME: attestor-node
+      PRIVATE_KEY: "${PRIVATE_KEY:-}"
       ATTESTOR_ONCHAIN_TOOLKIT_URL: http://attestor-service:8084
-      DSTACK_PROVIDER_URL: http://dstack-provider:8085
+      DSTACK_SOCKET_FILE: /var/run/dstack.sock
       REDIS_HOST: redis
       KMS_PROVIDER: DSTACK_KMS
       WAIT_REPORT_RESULT_RECIPIENT: false
@@ -77,15 +71,6 @@ services:
       <<: *service_env
       APP_NAME: attestor-service
       REDIS_HOST: redis
-
-  dstack-provider:
-    <<: *service_base
-    image: primuslabs/dstack-provider:${IMAGE_TAG}
-    container_name: dstack-provider
-    environment:
-      <<: *dstack_env
-    volumes:
-      - /var/run/dstack.sock:/var/run/dstack.sock
 
   attestor-proxy:
     <<: *service_base

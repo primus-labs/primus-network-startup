@@ -30,12 +30,13 @@ IMAGE_TAG=test
 REDIS_USERNAME=test
 REDIS_PASSWORD=dummy
 ATTESTOR_SERVICE_TOKEN=dummy
-DSTACK_PROVIDER_TOKEN=dummy
 ENV
 
 failures=0
+cases=0
 check() {
   local action=$1 key=$2 mode=$3 expected=$4 status=0
+  cases=$((cases + 1))
   set --
   if [[ $mode == override ]]; then
     cp defaults .env
@@ -57,14 +58,19 @@ check() {
 }
 
 for action in start update; do
-  check "$action" NONE complete 'up -d'
+  check "$action" NONE complete 'up -d --remove-orphans'
   check "$action" NETWORK_CHAINS override reject
-  for key in PRIVATE_KEY NETWORK_CHAINS IMAGE_TAG REDIS_USERNAME REDIS_PASSWORD ATTESTOR_SERVICE_TOKEN DSTACK_PROVIDER_TOKEN; do
+  check "$action" IMAGE_TAG override reject
+  check "$action" PRIVATE_KEY missing 'up -d --remove-orphans'
+  check "$action" PRIVATE_KEY empty 'up -d --remove-orphans'
+  for key in NETWORK_CHAINS IMAGE_TAG REDIS_USERNAME REDIS_PASSWORD ATTESTOR_SERVICE_TOKEN; do
     check "$action" "$key" missing reject
     check "$action" "$key" empty reject
   done
 done
-check down PRIVATE_KEY missing down
-check logs PRIVATE_KEY missing 'logs -f'
-echo "$failures failed"
+for key in PRIVATE_KEY NETWORK_CHAINS IMAGE_TAG; do
+  check down "$key" missing down
+  check logs "$key" missing 'logs -f'
+done
+echo "$((cases - failures))/$cases passed; $failures failed"
 exit "$failures"

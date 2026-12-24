@@ -74,7 +74,7 @@ clean(){
 start(){
   echo "Starting attestor node..."
   PRIMUS_PREFLIGHT=1 $DOCKER_COMPOSE config --quiet
-  $DOCKER_COMPOSE up -d
+  $DOCKER_COMPOSE up -d --remove-orphans
   echo "Done."
 }
 
@@ -82,7 +82,7 @@ update(){
   echo "Updating attestor node..."
   PRIMUS_PREFLIGHT=1 $DOCKER_COMPOSE config --quiet
   $DOCKER_COMPOSE pull
-  $DOCKER_COMPOSE up -d
+  $DOCKER_COMPOSE up -d --remove-orphans
   echo "Done."
 }
 
