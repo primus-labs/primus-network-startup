@@ -48,22 +48,19 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
       ```
 
       If you edit in expanded form, use this [tool](https://it-tools.tech/json-minify) to minify before pasting.
-    - `IMAGE_TAG`: Use a published image tag that includes Bearer token authentication in `attestor-node`, `attestor-service`, and `dstack-provider`. The same tag is used for all Primus images.
+    - `IMAGE_TAG`: Use a published image tag that includes the one-shot DStack key CLI in `attestor-node` and Bearer token authentication in both attestor services. The same tag is used for all Primus images.
     - `REDIS_USERNAME`: Redis ACL username, for example `attestor`.
     - `REDIS_PASSWORD`: Redis ACL password. Generate a unique password with `openssl rand -hex 32` and use the same credentials for Redis and both attestor services.
     - `ATTESTOR_SERVICE_TOKEN`: Generate a separate token with `openssl rand -hex 32`. It is shared by `attestor-node` and `attestor-service`.
-    - `DSTACK_PROVIDER_TOKEN`: Generate another token with `openssl rand -hex 32`. It is shared by `attestor-node` and `dstack-provider`.
 
-  Redis requires the configured ACL username and password. The default user is disabled when using a non-default username. Only the proxy publishes port `18080`. Redis and the internal services communicate over the Docker network. The `attestor-service` health check at `/` remains accessible through the proxy.
+  At startup, `attestor-node` derives its signing key from `/var/run/dstack.sock` using an embedded CLI that exits as soon as the key is loaded. Redis requires the configured ACL username and password. The default user is disabled when using a non-default username. Only the proxy publishes port `18080`. Redis and the internal services communicate over the Docker network. The `attestor-service` health check at `/` remains accessible through the proxy.
 
 ![](./images/deploy-parameters.png)
 
 
 ##### 3. Click `Deploy` to start the deployment process.
 
-##### 4. If everything is successful, you will see the following services:
-
-![](./images/start_success.png)
+##### 4. If everything is successful, you will see four services: `redis`, `attestor-node`, `attestor-service`, and `attestor-proxy`.
 
 ##### 5. Click the `attestor-node` service to view the node's log. You will find the attestor's address in the log.
 ***Please save this address as you will need it when [registering the node](#3-register-the-node)***.
@@ -82,13 +79,12 @@ If you see `Hi, PRIMUS NETWORK!`, it means you have successfully deployed the no
 
 #### 2.3 Deploy using local Docker Compose (optional)
 
-For a local deployment with the DStack Socket available at `/var/run/dstack.sock`, set `PRIVATE_KEY`, `NETWORK_CHAINS`, `IMAGE_TAG`, `REDIS_USERNAME`, `REDIS_PASSWORD`, `ATTESTOR_SERVICE_TOKEN`, and `DSTACK_PROVIDER_TOKEN` in the deployment environment or a private `.env` file. For a new deployment, generate separate random credentials and keep them for subsequent upgrades.
+For a local deployment with the DStack Socket available at `/var/run/dstack.sock`, set `PRIVATE_KEY`, `NETWORK_CHAINS`, `IMAGE_TAG`, `REDIS_USERNAME`, `REDIS_PASSWORD`, and `ATTESTOR_SERVICE_TOKEN` in the deployment environment or a private `.env` file. For a new deployment, generate random credentials and keep them for subsequent upgrades.
 
 ```bash
 export REDIS_USERNAME=attestor
 export REDIS_PASSWORD="$(openssl rand -hex 32)"
 export ATTESTOR_SERVICE_TOKEN="$(openssl rand -hex 32)"
-export DSTACK_PROVIDER_TOKEN="$(openssl rand -hex 32)"
 ```
 
 After configuring the remaining deployment variables, start or update the same deployment with:
@@ -98,7 +94,7 @@ After configuring the remaining deployment variables, start or update the same d
 ./run.sh update
 ```
 
-The scripts validate the Compose configuration before starting or pulling images. On an existing deployment, configure the four required authentication variables and update to compatible images together. Do not regenerate the tokens or Redis password on every restart.
+The scripts validate the Compose configuration before starting or pulling images. On an existing deployment, update to compatible images together. `start` and `update` remove orphaned containers, including the former `dstack-provider` container. Remove `DSTACK_PROVIDER_TOKEN` from the deployment secrets and retain the service token and Redis password for subsequent restarts. Keep the same Phala application and DStack socket, and verify the attestor address after upgrading.
 
 Check Redis authentication within the deployment:
 
