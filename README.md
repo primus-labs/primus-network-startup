@@ -38,7 +38,7 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
 - **Encrypted Secrets**: Please set:
     - `PRIVATE_KEY`. `PRIVATE_KEY` should start with `0x`. `PRIVATE_KEY`
       acts as the owner of the node, used to report results, and will also be used
-      to [register the node](#3-register-the-node).
+      to [register the node](#3-register-the-node). Compose passes this secret only to `attestor-node`.
     - `NETWORK_CHAINS`: A **compressed single-line JSON string** (no line breaks). Each element has `rpcUrl`, `taskContractAddress`, and `chainId` — see [Supported Chains](#1-supported-chains).
 
       **Example value to paste:**
@@ -53,7 +53,7 @@ by [Phala](https://cloud.phala.network/dashboard)) in production environments.
     - `REDIS_PASSWORD`: Redis ACL password. Generate a unique password with `openssl rand -hex 32` and use the same credentials for Redis and both attestor services.
     - `ATTESTOR_SERVICE_TOKEN`: Generate a separate token with `openssl rand -hex 32`. It is shared by `attestor-node` and `attestor-service`.
 
-  At startup, `attestor-node` derives its signing key from `/var/run/dstack.sock` using an embedded CLI that exits as soon as the key is loaded. Redis requires the configured ACL username and password. The default user is disabled when using a non-default username. Only the proxy publishes port `18080`. Redis and the internal services communicate over the Docker network. The `attestor-service` health check at `/` remains accessible through the proxy.
+  At startup, `attestor-node` derives its signing key from `/var/run/dstack.sock` using an embedded CLI that exits as soon as the key is loaded. Redis requires the configured ACL username and password. Its application account cannot run administrative or dangerous commands such as `REPLICAOF`, `SLAVEOF`, `CONFIG`, and `FLUSHALL`. The default user is disabled when using a non-default username. Only the proxy publishes port `18080`. Redis and the internal services communicate over the Docker network. The `attestor-service` health check at `/` remains accessible through the proxy.
 
 ![](./images/deploy-parameters.png)
 
@@ -96,13 +96,15 @@ After configuring the remaining deployment variables, start or update the same d
 
 The scripts validate the Compose configuration before starting or pulling images. On an existing deployment, update to compatible images together. `start` and `update` remove orphaned containers, including the former `dstack-provider` container. Remove `DSTACK_PROVIDER_TOKEN` from the deployment secrets and retain the service token and Redis password for subsequent restarts. Keep the same Phala application and DStack socket, and verify the attestor address after upgrading.
 
-Check Redis authentication within the deployment:
+Check Redis authentication and ACL restrictions within the deployment:
 
 ```bash
 docker compose exec redis redis-cli PING
 # Expected: NOAUTH Authentication required.
 docker compose exec redis redis-cli --user "$REDIS_USERNAME" --askpass PING
 # Expected after entering the Redis password: PONG
+docker compose exec redis redis-cli --user "$REDIS_USERNAME" --askpass CONFIG GET maxmemory
+# Expected after entering the Redis password: NOPERM
 ```
 
 ### 3. Register the Node
