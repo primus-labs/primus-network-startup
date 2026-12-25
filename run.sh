@@ -107,8 +107,8 @@ register_node(){
     echo "Please copy env_files/.env.<chain-name> to .env and edit it!"
     exit 1
   fi
-  docker pull primuslabs/attestor-tools:latest
-  docker run --rm --env-file .env primuslabs/attestor-tools:latest node src/nodeMgt.js registerNode
+  docker pull primuslabs/attestor-tools:0.1.0
+  docker run --rm --env-file .env primuslabs/attestor-tools:0.1.0 node src/nodeMgt.js registerNode
 }
 
 
@@ -118,8 +118,8 @@ unregister_node(){
     echo "Please copy env_files/.env.<chain-name> to .env and edit it!"
     exit 1
   fi
-  docker pull primuslabs/attestor-tools:latest
-  docker run --rm --env-file .env primuslabs/attestor-tools:latest node src/nodeMgt.js unRegisterNode
+  docker pull primuslabs/attestor-tools:0.1.0
+  docker run --rm --env-file .env primuslabs/attestor-tools:0.1.0 node src/nodeMgt.js unRegisterNode
 }
 
 main(){
