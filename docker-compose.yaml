@@ -1,3 +1,8 @@
+# Only enforce these settings during start/update; maintenance commands remain available.
+x-startup-check:
+  chains: "${PRIMUS_PREFLIGHT:+${NETWORK_CHAINS:?NETWORK_CHAINS is required}}"
+  image-tag: "${PRIMUS_PREFLIGHT:+${IMAGE_TAG:?IMAGE_TAG is required}}"
+
 x-common-env: &service_env
   NETWORK_CHAINS: ${NETWORK_CHAINS}
   REDIS_USERNAME: "${REDIS_USERNAME:?REDIS_USERNAME is required}"
