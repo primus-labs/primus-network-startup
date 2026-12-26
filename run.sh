@@ -9,6 +9,11 @@ check_environment(){
     exit 1
   fi
 
+  # Node registration and removal use only docker pull and docker run.
+  case "${1:-}" in
+    register|unregister) return 0 ;;
+  esac
+
   # Check docker compose (support both docker-compose and docker compose)
   if command -v docker-compose >/dev/null 2>&1; then
     DOCKER_COMPOSE="docker-compose"
@@ -125,7 +130,7 @@ unregister_node(){
 main(){
   option=${1:-}
 
-  check_environment
+  check_environment "$option"
 
   case $option in
     start)
